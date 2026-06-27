@@ -1,0 +1,73 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id             String             @id @default(uuid())
+  name           String?
+  email          String             @unique
+  password       String
+  role           String             @default("STUDENT") // STUDENT, ADMIN
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  documents      UploadedDocument[]
+  queries        UserQuery[]
+  sessions       RAGSession[]
+}
+
+model RAGSession {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunkSize       Int      @default(500)
+  chunkOverlap    Int      @default(50)
+  kValue          Int      @default(3)
+  retrievalMetric String   @default("cosine") // cosine, euclidean, dot_product
+  geminiModel     String   @default("gemini-2.5-flash")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model UploadedDocument {
+  id             String          @id @default(uuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  filename       String
+  fileSize       Int
+  textContent    String
+  chunkCount     Int             @default(0)
+  status         String          @default("PENDING") // PENDING, PROCESSED, FAILED
+  vectorDbUsed   String          @default("local") // local, pinecone
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  chunks         DocumentChunk[]
+}
+
+model DocumentChunk {
+  id             String           @id @default(uuid())
+  documentId     String
+  document       UploadedDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex     Int
+  content        String
+  vectorData     String?          // Store stringified JSON array of floats for local vector fallback
+  vectorId       String?          // External vector store ID (Pinecone ID)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model UserQuery {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  queryText      String
+  responseText   String
+  vectorDbUsed   String   @default("local")
+  retrievedChunks String   // JSON array of retrieved chunk texts and scores
+  executionSteps String   // JSON logs of the step-by-step LangGraph node executions
+  createdAt      DateTime @default(now())
+}
